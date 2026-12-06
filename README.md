@@ -1,47 +1,85 @@
-# PHPVERSE — PHP presence & version fingerprint scanner
+# PHPVerse
 
-Détecte si un site tourne sous PHP et tente d'en déterminer la version à partir de plusieurs signaux indépendants (en-têtes HTTP, cookies, `phpinfo()` exposé, easter egg `expose_php`, pages d'erreur, empreintes de CMS), puis confronte la branche trouvée au cycle de support de PHP et à une petite base de failles connues. Teste aussi si un php-fpm (FastCGI) est exposé et cherche des fichiers sensibles oubliés (`.env`, `.git`, sauvegardes de `wp-config`...).
-*Detects PHP and estimates its version from headers, cookies, exposed phpinfo(), the expose_php easter egg, error pages and CMS fingerprints, then checks it against PHP's support lifecycle and known issues.*
+PHP presence & version fingerprint scanner. Stdlib-only Python 3, no
+external dependencies.
 
-Compagnon de [Webverse](https://forgejo.london.li/London088/Webverse).
+Detects whether a site runs PHP and tries to determine its version from
+several independent signals (HTTP headers, cookies, exposed `phpinfo()`,
+the `expose_php` easter egg, error pages, CMS fingerprints), then checks the
+found branch against PHP's support lifecycle and a small list of known
+issues. Also tests whether a php-fpm (FastCGI) is exposed and looks for
+forgotten sensitive files (`.env`, `.git`, `wp-config` backups...).
 
-> **Usage autorisé uniquement.** Ne scanner que des hôtes que vous possédez ou pour lesquels vous avez une autorisation écrite. Les résultats sont des heuristiques : à vérifier manuellement avant d'agir.
+Companion of [Webverse](https://forgejo.london.li/London088/Webverse).
+
+> **Authorized use only.** Only scan hosts you own or have written
+> permission to test. Results are heuristics: verify manually before
+> acting on them.
 
 ![Demo: own local machine (127.0.0.1)](docs/demo.gif)
-*Démo sur ma propre machine : un serveur PHP et un php-fpm locaux jetables, avec un `phpinfo()` volontairement exposé. La version du noyau est masquée (« … »).*
+*Recorded on my own machine: disposable local PHP/php-fpm servers, with a
+`phpinfo()` deliberately exposed. The kernel version is masked ("…").*
 
-## Ce qu'il cherche
-| Signal | Exemple |
+## What it looks for
+
+| Signal | Example |
 |---|---|
-| En-têtes | `X-Powered-By: PHP/8.3.6`, `Server` (mod_php, phusion) |
-| Pile de distribution | `Server: nginx/1.24.0 (Ubuntu)` → PHP 8.3 probable (confiance faible) |
-| Cookies | `PHPSESSID`, absence des drapeaux `HttpOnly` / `Secure` |
-| Fuites d'erreurs | `display_errors` actif, chemins du serveur dans la page |
-| `phpinfo()` | page exposée, version lue directement |
-| `expose_php` | logo PHP servi via la chaîne magique (anciennes versions seulement : je ne l'ai pas vu fonctionner sur PHP 8.3) |
-| CMS | WordPress (et version minimale de PHP requise), Drupal, Joomla, Magento, PrestaShop, phpBB, MediaWiki, Laravel, Symfony, phpMyAdmin, Nextcloud |
-| Fichiers sensibles | `.env`, `.git/HEAD`, `composer.json/.lock`, sauvegardes `wp-config`, phpMyAdmin, Adminer, PHPUnit `eval-stdin.php`, logs Laravel, profileur Symfony, `server-status`, `php-fpm-status` |
-| php-fpm | ports FastCGI 9000 / 9001 joignables |
+| Headers | `X-Powered-By: PHP/8.3.6`, `Server` (mod_php, phusion) |
+| Distro stack | `Server: nginx/1.24.0 (Ubuntu)` → PHP 8.3 likely (low confidence) |
+| Cookies | `PHPSESSID`, missing `HttpOnly`/`Secure` flags |
+| Error leaks | `display_errors` on, server paths in the page |
+| `phpinfo()` | exposed page, version read directly |
+| `expose_php` | PHP logo served via the magic string (older versions only — not observed working on PHP 8.3) |
+| CMS | WordPress (and its minimum required PHP version), Drupal, Joomla, Magento, PrestaShop, phpBB, MediaWiki, Laravel, Symfony, phpMyAdmin, Nextcloud |
+| Sensitive files | `.env`, `.git/HEAD`, `composer.json/.lock`, `wp-config` backups, phpMyAdmin, Adminer, PHPUnit `eval-stdin.php`, Laravel logs, Symfony profiler, `server-status`, `php-fpm-status` |
+| php-fpm | reachable FastCGI ports 9000/9001 |
 
-La version trouvée est comparée au cycle de vie officiel (fin de support) et à une liste de CVE notables (CVE-2012-1823, CVE-2019-11043, CVE-2024-4577...). Les CVE propres à Windows ne sont signalées que si une pile Windows (Win32/Win64, IIS) est détectée. Les paquets de distribution reportent les correctifs sans changer le numéro de version : un CVE signalé peut être un faux positif, l'outil le précise.
+The found version is checked against the official support lifecycle (end of
+life) and a list of notable CVEs (CVE-2012-1823, CVE-2019-11043,
+CVE-2024-4577...). Windows-only CVEs are only flagged when a Windows stack
+(Win32/Win64, IIS) is detected. Distro packages backport fixes without
+changing the version number: a flagged CVE can be a false positive, and the
+tool says so.
+
+## Requirements
+
+Python 3.8+, stdlib only.
 
 ## Usage
-```
-python3 phpverse.py exemple.com
-python3 phpverse.py https://exemple.com -p 443,8443
-python3 phpverse.py -f cibles.txt --json
+
+```sh
+python3 phpverse.py example.com
+python3 phpverse.py https://example.com -p 443,8443
+python3 phpverse.py -f targets.txt --json
 ```
 
 ## Options
-| Option | Rôle |
-|---|---|
-| `targets` | Un ou plusieurs hôtes, IP ou URL |
-| `-f`, `--file` | Fichier avec une cible par ligne (`#` pour les commentaires) |
-| `-p`, `--ports` | Ports web à essayer, séparés par virgule (défaut `443,80`) |
-| `-t`, `--timeout` | Timeout par requête (défaut 5 s) |
-| `-w`, `--workers` | Sondes concurrentes par hôte (défaut 8) |
-| `--fpm-ports` | Ports testés pour php-fpm / FastCGI (défaut `9000,9001` ; `''` pour ignorer) |
-| `--json` | Sortie JSON lisible par machine (sans bannière ni couleurs) |
-| `--no-color` | Désactive les couleurs |
 
-Aucune dépendance externe (stdlib Python uniquement).
+```
+usage: phpverse.py [-h] [-f FILE] [-p PORTS] [-t TIMEOUT] [-w WORKERS]
+                   [--fpm-ports FPM_PORTS] [--json] [--no-color]
+                   [targets ...]
+
+positional arguments:
+  targets               host, IP or URL (https://example.com)
+
+options:
+  -h, --help            show this help message and exit
+  -f FILE, --file FILE  file with one target per line (# comments allowed)
+  -p PORTS, --ports PORTS
+                        comma-separated web ports to try (default 443,80)
+  -t TIMEOUT, --timeout TIMEOUT
+                        per-request timeout seconds (default 5)
+  -w WORKERS, --workers WORKERS
+                        concurrent probes per host (default 8)
+  --fpm-ports FPM_PORTS
+                        ports to test for exposed php-fpm/FastCGI (default
+                        9000,9001; use '' to skip)
+  --json                machine-readable JSON output (no banner/colors)
+  --no-color            disable colors
+```
+
+## License
+
+All rights reserved. © 2026 London088. Source is published for review and
+transparency; no license to use, copy, modify or redistribute is granted.
